@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corrida 2D com Obstáculos</title>
+  <style>
+    body {
+      margin: 0;
+      background: #222;
+      overflow: hidden;
+      font-family: sans-serif;
+    }
+
+    #gameArea {
+      position: relative;
+      width: 400px;
+      height: 600px;
+      margin: 30px auto;
+      background: #444;
+      border: 3px solid #ff7518;
+      overflow: hidden;
+    }
+
+    #car {
+      position: absolute;
+      width: 40px;
+      height: 70px;
+      background: orange;
+      bottom: 10px;
+      left: 180px;
+      border-radius: 10px;
+    }
+
+    .line {
+      position: absolute;
+      width: 10px;
+      height: 40px;
+      background: white;
+      left: 195px;
+    }
+
+    .obstacle {
+      position: absolute;
+      width: 40px;
+      height: 70px;
+      background: red;
+      top: -80px;
+      border-radius: 10px;
+    }
+
+    #hornButton {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 12px 20px;
+      font-size: 18px;
+      font-weight: bold;
+      background: #ff7518;
+      border: none;
+      border-radius: 6px;
+      color: white;
+      cursor: pointer;
+    }
+
+    #hornButton:hover {
+      background: #e65c00;
+    }
+
+    #gameOver {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.9);
+      color: white;
+      padding: 30px;
+      border-radius: 10px;
+      display: none;
+      text-align: center;
+    }
+
+    #restartButton {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 16px;
+      background: #ff7518;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    #restartButton:hover {
+      background: #e65c00;
+    }
+  </style>
+</head>
+<body>
+
+<div id="gameArea">
+  <div id="car"></div>
+  <div id="gameOver">
+    <h2>💥 Fim de Jogo!</h2>
+    <button id="restartButton">Reiniciar</button>
+  </div>
+</div>
+
+<button id="hornButton">🎺 Buzina</button>
+
+<audio id="motorSound" src="colisao.mp3" preload="auto" loop></audio>
+<audio id="hornSound" src="buzina (1).mp3" preload="auto"></audio>
+
+<script>
+  const car = document.getElementById('car');
+  const gameArea = document.getElementById('gameArea');
+  const hornButton = document.getElementById('hornButton');
+  const gameOverScreen = document.getElementById('gameOver');
+  const restartButton = document.getElementById('restartButton');
+
+  const motorSound = document.getElementById('motorSound');
+  const hornSound = document.getElementById('hornSound');
+
+  let carX = 180;
+  const speed = 5;
+  const keys = {};
+  let gameRunning = true;
+  const obstacles = [];
+
+  // Criar linhas da pista
+  const lines = [];
+  for (let i = 0; i < 5; i++) {
+    const line = document.createElement('div');
+    line.classList.add('line');
+    line.style.top = `${i * 120}px`;
+    gameArea.appendChild(line);
+    lines.push(line);
+  }
+
+  function playMotorSound() {
+    if (motorSound.paused) {
+      motorSound.currentTime = 0;
+      motorSound.play();
+    }
+  }
+
+  function stopMotorSound() {
+    motorSound.pause();
+    motorSound.currentTime = 0;
+  }
+
+  function playHorn() {
+    hornSound.currentTime = 0;
+    hornSound.play();
+  }
+
+  function createObstacle() {
+    if (!gameRunning) return;
+    const obs = document.createElement('div');
+    obs.classList.add('obstacle');
+    const laneX = [60, 180, 300]; // Três faixas
+    obs.style.left = laneX[Math.floor(Math.random() * laneX.length)] + 'px';
+    gameArea.appendChild(obs);
+    obstacles.push(obs);
+  }
+
+  function checkCollision(a, b) {
+    const aRect = a.getBoundingClientRect();
+    const bRect = b.getBoundingClientRect();
+
+    return !(
+      aRect.bottom < bRect.top ||
+      aRect.top > bRect.bottom ||
+      aRect.right < bRect.left ||
+      aRect.left > bRect.right
+    );
+  }
+
+  function gameLoop() {
+    if (!gameRunning) return;
+
+    let moved = false;
+
+    if (keys['ArrowLeft'] && carX > 0) {
+      carX -= speed;
+      moved = true;
+    }
+
+    if (keys['ArrowRight'] && carX < 360) {
+      carX += speed;
+      moved = true;
+    }
+
+    if (moved) {
+      playMotorSound();
+    } else {
+      stopMotorSound();
+    }
+
+    car.style.left = carX + 'px';
+
+    // Mover linhas da pista
+    lines.forEach(line => {
+      let top = parseInt(line.style.top);
+      top += 5;
+      if (top > 600) top = -40;
+      line.style.top = top + 'px';
+    });
+
+    // Mover obstáculos
+    obstacles.forEach((obs, index) => {
+      let top = parseInt(obs.style.top || '-80');
+      top += 6;
+      obs.style.top = top + 'px';
+
+      if (top > 600) {
+        gameArea.removeChild(obs);
+        obstacles.splice(index, 1);
+      } else if (checkCollision(car, obs)) {
+        endGame();
+      }
+    });
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  function endGame() {
+    gameRunning = false;
+    stopMotorSound();
+    gameOverScreen.style.display = 'block';
+  }
+
+  function restartGame() {
+    gameRunning = true;
+    carX = 180;
+    car.style.left = carX + 'px';
+    gameOverScreen.style.display = 'none';
+    obstacles.forEach(obs => obs.remove());
+    obstacles.length = 0;
+    gameLoop();
+  }
+
+  // Eventos
+  window.addEventListener('keydown', e => {
+    keys[e.key] = true;
+    if (e.key.toLowerCase() === 'b') playHorn();
+  });
+
+  window.addEventListener('keyup', e => {
+    keys[e.key] = false;
+  });
+
+  hornButton.addEventListener('click', playHorn);
+  restartButton.addEventListener('click', restartGame);
+
+  // Começar
+  setInterval(createObstacle, 1500); // Obstáculo a cada 1.5s
+  gameLoop();
+</script>
+
+</body>
+</html>
